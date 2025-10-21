@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>3D Snake — Pipe Body, Big, Borders</title>
+    <style>
+      :root {
+        --bg: #071019;
+        --panel: #0f1724;
+        --accent: #16a085;
+        --muted: #9aa6b2;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        font-family: Inter, system-ui, Arial;
+        background: var(--bg);
+        color: #e6eef6;
+        overflow: hidden;
+      }
+      #app {
+        width: 100vw;
+        height: 100vh;
+        position: relative;
+        display: block;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .overlay {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        backdrop-filter: blur(6px);
+        z-index: 40;
+      }
+      .panel {
+        background: linear-gradient(
+          180deg,
+          rgba(8, 12, 18, 0.95),
+          rgba(6, 8, 12, 0.9)
+        );
+        border-radius: 12px;
+        padding: 18px;
+        min-width: 280px;
+        max-width: 680px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+        text-align: center;
+      }
+      h1 {
+        margin: 0 0 8px 0;
+        color: var(--accent);
+      }
+      p.muted {
+        color: var(--muted);
+        margin: 6px 0 12px 0;
+      }
+      .btn {
+        display: inline-block;
+        padding: 10px 14px;
+        border-radius: 10px;
+        border: 0;
+        background: var(--accent);
+        color: #071019;
+        font-weight: 700;
+        cursor: pointer;
+        margin: 8px;
+      }
+      .btn.ghost {
+        background: transparent;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        color: inherit;
+      }
+      .topbar {
+        position: absolute;
+        left: 12px;
+        top: 12px;
+        padding: 6px 8px;
+        border-radius: 10px;
+        background: rgba(0, 0, 0, 0.35);
+        backdrop-filter: blur(4px);
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 600;
+        z-index: 30;
+      }
+      .hud {
+        position: absolute;
+        right: 12px;
+        top: 12px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: rgba(0, 0, 0, 0.35);
+        backdrop-filter: blur(4px);
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        font-weight: 600;
+        z-index: 30;
+      }
+      .touch-controls {
+        position: absolute;
+        left: 12px;
+        bottom: 20px;
+        display: flex;
+        gap: 10px;
+        flex-direction: column;
+        z-index: 30;
+        user-select: none;
+        touch-action: none;
+      }
+      .dir-row {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+      }
+      .dir-btn {
+        width: 72px;
+        height: 72px;
+        border-radius: 14px;
+        border: 0;
+        background: rgba(255, 255, 255, 0.05);
+        color: inherit;
+        font-size: 20px;
+        cursor: pointer;
+        backface-visibility: hidden;
+      }
+      .small {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      @media (max-width: 900px) {
+        .dir-btn {
+          width: 84px;
+          height: 84px;
+          border-radius: 16px;
+        }
+        .panel {
+          width: 92%;
+        }
+        .topbar {
+          left: 8px;
+          top: 8px;
+        }
+        .hud {
+          right: 8px;
+          top: 8px;
+          padding: 6px 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="topbar">
+        <button id="fullscreenBtn" class="btn ghost">Fullscreen</button>
+        <button id="audioBtn" class="btn ghost">🔊</button>
+      </div>
+
+      <div class="hud" id="hud">
+        <div>Level: <strong id="levelLabel">1</strong></div>
+        <div>Score: <strong id="scoreLabel">0</strong></div>
+        <div>Speed: <strong id="speedLabel">6</strong></div>
+        <div>Items: <strong id="itemsLabel">0/0</strong></div>
+        <div>Effect: <strong id="effectLabel">None</strong></div>
+      </div>
+
+      <div class="touch-controls" id="touchControls" aria-hidden="false">
+        <div class="dir-row">
+          <button class="dir-btn" data-dir="up">↑</button>
+        </div>
+        <div class="dir-row">
+          <button class="dir-btn" data-dir="left">←</button>
+          <button class="dir-btn" data-dir="down">↓</button>
+          <button class="dir-btn" data-dir="right">→</button>
+        </div>
+      </div>
+
+      <div id="homeOverlay" class="overlay">
+        <div class="panel">
+          <h1>3D Snake — Big Pipe + Borders</h1>
+          <p class="muted">
+            Snake uses pipe-like segments, items (eggs/frogs/rats) are visible
+            and bob, borders added. Press Play (Level 1), then press a direction
+            (arrow/WASD/touch) to start.
+          </p>
+          <div style="margin: 10px 0">
+            <button id="playBtn" class="btn">Play (Level 1)</button>
+            <button id="howBtn" class="btn ghost">How to play</button>
+          </div>
+          <p class="small">
+            On mobile: tap arrows. Snake waits for your first input, so you
+            won't die instantly.
+          </p>
+        </div>
+      </div>
+
+      <div id="levelCompleteOverlay" class="overlay" style="display: none">
+        <div class="panel levelCompletePanel">
+          <h1>Level Complete!</h1>
+          <p class="muted" id="lvlCompleteText">You finished Level 1</p>
+          <div style="margin-top: 12px">
+            <button id="nextBtn" class="btn">Next Level</button>
+            <button id="restartBtn" class="btn ghost">Restart Level</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="gameOverOverlay" class="overlay" style="display: none">
+        <div class="panel">
+          <h1>Game Over</h1>
+          <p class="muted" id="gameOverText">You hit an obstacle.</p>
+          <div style="margin-top: 12px">
+            <button id="retryBtn" class="btn">Retry Level</button>
+            <button id="homeBtn" class="btn ghost">Home</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/three@0.152.2/build/three.min.js"></script>
+
+    <script>
+      /* 3D Snake: pipe-body, larger segments, item bobbing, border walls, grid-based placement
+   Save as snake3d_pipe_big_borders.html and open in browser.
+*/
+
+      const MAX_LEVEL = 100;
+      const GRID_SIZE = 24;
+      const INITIAL_SPEED = 6;
+      const START_SAFE_RADIUS = 4;
+      const EFFECT_DURATION = 4.0;
+      const app = document.getElementById("app");
+
+      // UI elements
+      const homeOverlay = document.getElementById("homeOverlay");
+      const playBtn = document.getElementById("playBtn");
+      const howBtn = document.getElementById("howBtn");
+      const levelCompleteOverlay = document.getElementById(
+        "levelCompleteOverlay"
+      );
+      const lvlCompleteText = document.getElementById("lvlCompleteText");
+      const nextBtn = document.getElementById("nextBtn");
+      const restartBtn = document.getElementById("restartBtn");
+      const gameOverOverlay = document.getElementById("gameOverOverlay");
+      const gameOverText = document.getElementById("gameOverText");
+      const retryBtn = document.getElementById("retryBtn");
+      const homeBtn = document.getElementById("homeBtn");
+      const fullscreenBtn = document.getElementById("fullscreenBtn");
+      const audioBtn = document.getElementById("audioBtn");
+
+      const levelLabel = document.getElementById("levelLabel");
+      const scoreLabel = document.getElementById("scoreLabel");
+      const speedLabel = document.getElementById("speedLabel");
+      const itemsLabel = document.getElementById("itemsLabel");
+      const effectLabel = document.getElementById("effectLabel");
+
+      const touchControls = document.getElementById("touchControls");
+
+      // three.js init
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x86c0f0);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      app.insertBefore(renderer.domElement, app.firstChild);
+
+      const camera = new THREE.PerspectiveCamera(
+        52,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        2000
+      );
+      camera.position.set(0, 28, 30);
+      camera.lookAt(0, 0, 0);
+      window.addEventListener("resize", () => {
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+      });
+
+      // lights
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x666699, 0.9);
+      scene.add(hemi);
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+      dirLight.position.set(10, 30, 10);
+      dirLight.castShadow = true;
+      scene.add(dirLight);
+
+      // groups
+      const worldGroup = new THREE.Group();
+      scene.add(worldGroup);
+      const snakeGroup = new THREE.Group();
+      worldGroup.add(snakeGroup);
+      const itemGroup = new THREE.Group();
+      worldGroup.add(itemGroup);
+      const obstacleGroup = new THREE.Group();
+      worldGroup.add(obstacleGroup);
+      const particleGroup = new THREE.Group();
+      worldGroup.add(particleGroup);
+      const borderGroup = new THREE.Group();
+      worldGroup.add(borderGroup);
+
+      // geometry templates (we'll use pipe segments)
+      const PIPE_OUTER_RADIUS = 0.5; // bigger pipe radius for chunky look
+      const PIPE_LENGTH = 0.95;
+      const outerCylinderGeo = new THREE.CylinderGeometry(
+        PIPE_OUTER_RADIUS,
+        PIPE_OUTER_RADIUS,
+        PIPE_LENGTH,
+        20
+      );
+      const innerCylinderGeo = new THREE.CylinderGeometry(
+        PIPE_OUTER_RADIUS * 0.6,
+        PIPE_OUTER_RADIUS * 0.6,
+        PIPE_LENGTH + 0.02,
+        20
+      );
+      const itemGeoEgg = new THREE.SphereGeometry(0.45, 16, 12);
+      const itemGeoFrog = new THREE.ConeGeometry(0.48, 0.85, 12);
+      const itemGeoRat = new THREE.BoxGeometry(0.7, 0.35, 0.35);
+
+      // helper grid/world conversions
+      function g2w(x, z) {
+        const offset = (GRID_SIZE - 1) / 2;
+        return { x: x - offset, y: 0, z: z - offset };
+      }
+      function w2g(wx, wz) {
+        const offset = (GRID_SIZE - 1) / 2;
+        return { x: Math.round(wx + offset), z: Math.round(wz + offset) };
+      }
+
+      // game state
+      let currentLevel = 1;
+      let score = 0;
+      let requiredItems = 20;
+      let eatenItems = 0;
+
+      let snake = []; // {x,z,mesh}
+      let direction = { x: 0, z: 0 }; // starts idle, waits for first input
+      let nextDir = { ...direction };
+      let gridOccupied = new Set();
+      let moveInterval = 1000 / INITIAL_SPEED;
+      let lastMoveTime = 0;
+      let running = false;
+      let speed = INITIAL_SPEED;
+      let liveParticles = [];
+      let audioCtx = null;
+      let audioEnabled = true;
+
+      // obstacle grid
+      let obstacleGrid = new Set();
+
+      // item bobbing parameters
+      const ITEM_BOB_AMPL = 0.22;
+      const ITEM_BOB_SPEED = 2.2;
+      let timeAccumulator = 0;
+
+      // effect state
+      let activeEffect = null;
+      let baseSpeed = INITIAL_SPEED;
+
+      // audio helpers
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      function ensureAudio() {
+        if (!audioCtx) audioCtx = new AudioCtx();
+      }
+      audioBtn.addEventListener("click", () => {
+        audioEnabled = !audioEnabled;
+        audioBtn.textContent = audioEnabled ? "🔊" : "🔈";
+        if (audioEnabled) ensureAudio();
+      });
+      function playBeep({
+        freq = 440,
+        dur = 0.08,
+        gain = 0.06,
+        type = "sine",
+      } = {}) {
+        if (!audioEnabled) return;
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(gain, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start(now);
+        o.stop(now + dur + 0.02);
+      }
+
+      // Build border walls (collidable) along grid perimeter
+      function buildBorders() {
+        // clear previous
+        while (borderGroup.children.length)
+          borderGroup.remove(borderGroup.children[0]);
+        const half = (GRID_SIZE - 1) / 2;
+        const wallHeight = 1.6;
+        const wallThickness = 0.6;
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x3a2f26 });
+        // four walls placed on grid edges (use world coords)
+        // top/bottom along x
+        const len = GRID_SIZE + 0.8;
+        const top = new THREE.Mesh(
+          new THREE.BoxGeometry(len, wallHeight, wallThickness),
+          wallMat
+        );
+        top.position.set(0, wallHeight / 2, -half - 0.8);
+        top.receiveShadow = true;
+        top.castShadow = true;
+        borderGroup.add(top);
+        const bottom = new THREE.Mesh(
+          new THREE.BoxGeometry(len, wallHeight, wallThickness),
+          wallMat
+        );
+        bottom.position.set(0, wallHeight / 2, half + 0.8);
+        bottom.receiveShadow = true;
+        bottom.castShadow = true;
+        borderGroup.add(bottom);
+        // left/right along z
+        const left = new THREE.Mesh(
+          new THREE.BoxGeometry(wallThickness, wallHeight, len),
+          wallMat
+        );
+        left.position.set(-half - 0.8, wallHeight / 2, 0);
+        left.receiveShadow = true;
+        left.castShadow = true;
+        borderGroup.add(left);
+        const right = new THREE.Mesh(
+          new THREE.BoxGeometry(wallThickness, wallHeight, len),
+          wallMat
+        );
+        right.position.set(half + 0.8, wallHeight / 2, 0);
+        right.receiveShadow = true;
+        right.castShadow = true;
+        borderGroup.add(right);
+      }
+
+      // environment: obstacles placed on grid cells (avoid safe area)
+      function clearEnvironment() {
+        while (obstacleGroup.children.length)
+          obstacleGroup.remove(obstacleGroup.children[0]);
+        obstacleGrid.clear();
+      }
+      function buildEnvironmentForLevel(level) {
+        clearEnvironment();
+        buildBorders();
+        scene.background = new THREE.Color().setHSL(
+          0.58,
+          0.6,
+          Math.min(0.9, 0.6 - level * 0.002)
+        );
+        // ground
+        const ground = new THREE.Mesh(
+          new THREE.PlaneGeometry(GRID_SIZE + 20, GRID_SIZE + 20, 8, 8),
+          new THREE.MeshStandardMaterial({ color: 0x1c7a42, roughness: 1 })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        ground.name = "groundPlane";
+        worldGroup.add(ground);
+
+        const safe = START_SAFE_RADIUS;
+        const mid = Math.floor(GRID_SIZE / 2);
+        // create a list of free cells (exclude safe corridor and borders)
+        const freeCells = [];
+        for (let gx = 0; gx < GRID_SIZE; gx++) {
+          for (let gz = 0; gz < GRID_SIZE; gz++) {
+            // skip safe area around start
+            const wx = g2w(gx, gz).x,
+              wz = g2w(gx, gz).z;
+            const cx = Math.abs(wx) <= safe && Math.abs(wz) <= safe;
+            if (cx) continue;
+            freeCells.push({ gx, gz });
+          }
+        }
+        // shuffle utility
+        function shuffle(a) {
+          for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+          }
+          return a;
+        }
+        shuffle(freeCells);
+
+        // add obstacles using some of the free cells
+        const hillCount = Math.min(6, Math.floor(level / 10) + 1);
+        for (let i = 0; i < hillCount && i < freeCells.length; i++) {
+          const cell = freeCells[i];
+          const w = g2w(cell.gx, cell.gz);
+          const r = 1.6 + Math.random() * 2.0 + level / 60;
+          const s = new THREE.Mesh(
+            new THREE.SphereGeometry(r, 16, 12),
+            new THREE.MeshStandardMaterial({ color: 0x6b5e4a })
+          );
+          s.scale.y = 0.6 + Math.random() * 0.6;
+          s.position.set(w.x, s.scale.y * r * 0.35, w.z);
+          obstacleGroup.add(s);
+          obstacleGrid.add(`${cell.gx}:${cell.gz}`);
+        }
+
+        // trees (next slice)
+        let idx = hillCount;
+        const treeCount = Math.min(30, 4 + Math.floor(level * 0.4));
+        for (let i = 0; i < treeCount && idx < freeCells.length; i++, idx++) {
+          const cell = freeCells[idx];
+          const w = g2w(cell.gx, cell.gz);
+          const trunk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.18, 0.25, 1.0, 8),
+            new THREE.MeshStandardMaterial({ color: 0x5a3b24 })
+          );
+          const leaves = new THREE.Mesh(
+            new THREE.ConeGeometry(0.9, 1.2, 10),
+            new THREE.MeshStandardMaterial({ color: 0x0fa36b })
+          );
+          trunk.position.set(w.x, 0.5, w.z);
+          leaves.position.set(w.x, 1.12, w.z);
+          const g = new THREE.Group();
+          g.add(trunk);
+          g.add(leaves);
+          obstacleGroup.add(g);
+          obstacleGrid.add(`${cell.gx}:${cell.gz}`);
+        }
+
+        // buildings
+        const bldCount = Math.min(12, Math.floor(level / 6));
+        for (let i = 0; i < bldCount && idx < freeCells.length; i++, idx++) {
+          const cell = freeCells[idx];
+          const w = g2w(cell.gx, cell.gz);
+          const bw = 1 + Math.random() * 3;
+          const bh = 1 + Math.random() * 5 + level / 10;
+          const bd = 1 + Math.random() * 3;
+          const mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(bw, bh, bd),
+            new THREE.MeshStandardMaterial({ color: 0x2f3a4a })
+          );
+          mesh.position.set(w.x, bh / 2, w.z);
+          obstacleGroup.add(mesh);
+          obstacleGrid.add(`${cell.gx}:${cell.gz}`);
+        }
+
+        // rocks: a few more
+        const rockCount = Math.min(20, Math.floor(level / 3));
+        for (let i = 0; i < rockCount && idx < freeCells.length; i++, idx++) {
+          const cell = freeCells[idx];
+          const w = g2w(cell.gx, cell.gz);
+          const r = 0.18 + Math.random() * 0.45;
+          const m = new THREE.Mesh(
+            new THREE.SphereGeometry(r, 8, 8),
+            new THREE.MeshStandardMaterial({ color: 0x6b5e4a })
+          );
+          m.position.set(w.x, r * 0.5, w.z);
+          obstacleGroup.add(m);
+          obstacleGrid.add(`${cell.gx}:${cell.gz}`);
+        }
+
+        // clouds (free-floating)
+        const cloudCount = Math.min(12, 2 + Math.floor(level / 12));
+        for (let i = 0; i < cloudCount; i++) {
+          const cx = (Math.random() - 0.5) * (GRID_SIZE + 8);
+          const cz = (Math.random() - 0.5) * (GRID_SIZE + 8);
+          const cy = 6 + Math.random() * 6;
+          const cluster = new THREE.Group();
+          const pieces = 2 + Math.floor(Math.random() * 3);
+          for (let p = 0; p < pieces; p++) {
+            const c = new THREE.Mesh(
+              new THREE.SphereGeometry(0.7 + Math.random() * 0.6, 8, 6),
+              new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.95,
+              })
+            );
+            c.position.set(
+              Math.random() * 1.2 - 0.6,
+              Math.random() * 0.4 - 0.2,
+              Math.random() * 1.0 - 0.5
+            );
+            cluster.add(c);
+          }
+          cluster.position.set(cx, cy, cz);
+          obstacleGroup.add(cluster);
+        }
+      }
+
+      // Create a pipe-style mesh (outer + inner hollow look) rotated to lie horizontally
+      function createPipeMesh(color) {
+        const group = new THREE.Group();
+        const outer = new THREE.Mesh(
+          outerCylinderGeo,
+          new THREE.MeshStandardMaterial({
+            color: color,
+            roughness: 0.35,
+            metalness: 0.05,
+          })
+        );
+        const innerMat = new THREE.MeshStandardMaterial({
+          color: 0x0a0a0a,
+          roughness: 1,
+        });
+        const inner = new THREE.Mesh(innerCylinderGeo, innerMat);
+        // rotate so cylinder axis is X (lay flat along x)
+        outer.rotation.z = Math.PI / 2;
+        inner.rotation.z = Math.PI / 2;
+        // push inner slightly inward along normal so it looks hollow
+        inner.position.z = 0;
+        inner.position.x = 0;
+        group.add(outer);
+        group.add(inner);
+        // slight bevel via scale on inner to not perfectly centered
+        inner.scale.set(0.96, 0.96, 0.96);
+        return group;
+      }
+
+      // snake and items
+      function itemsRequiredForLevel(level) {
+        return 20 + (level - 1) * 10;
+      }
+
+      function resetSnake() {
+        snake.forEach((s) => {
+          if (s.mesh) snakeGroup.remove(s.mesh);
+        });
+        snake = [];
+        gridOccupied.clear();
+        const mid = Math.floor(GRID_SIZE / 2);
+        // start 3 segments centered
+        const startPositions = [
+          { x: mid - 1, z: mid },
+          { x: mid - 2, z: mid },
+          { x: mid - 3, z: mid },
+        ];
+        startPositions.forEach((p, idx) => {
+          const col = levelColor(currentLevel);
+          const m = createPipeMesh(col);
+          const w = g2w(p.x, p.z);
+          m.position.set(w.x, 0.18, w.z); // slightly above ground so inner cylinder visible
+          // small rotation so pipes look varied
+          m.rotation.y = idx * 0.08;
+          snakeGroup.add(m);
+          snake.push({ x: p.x, z: p.z, mesh: m });
+          gridOccupied.add(`${p.x}:${p.z}`);
+        });
+        // snake idle until first input
+        direction = { x: 0, z: 0 };
+        nextDir = { ...direction };
+      }
+
+      let items = []; // {x,z,mesh,type, bobOffset}
+      function clearItems() {
+        items.forEach((it) => {
+          if (it.mesh) itemGroup.remove(it.mesh);
+        });
+        items = [];
+      }
+      function spawnItemsForLevel(level) {
+        clearItems();
+        requiredItems = itemsRequiredForLevel(level);
+        eatenItems = 0;
+        itemsLabel.textContent = `${eatenItems}/${requiredItems}`;
+        const types = ["egg", "frog", "rat"];
+        // prepare available grid cells avoiding start safe area and obstacles and borders
+        const taken = new Set(obstacleGrid); // cells with obstacles
+        // mark safe start cells as taken
+        const mid = Math.floor(GRID_SIZE / 2);
+        for (let dx = -START_SAFE_RADIUS; dx <= START_SAFE_RADIUS; dx++) {
+          for (let dz = -START_SAFE_RADIUS; dz <= START_SAFE_RADIUS; dz++) {
+            const gx = mid + dx,
+              gz = mid + dz;
+            if (gx >= 0 && gx < GRID_SIZE && gz >= 0 && gz < GRID_SIZE)
+              taken.add(`${gx}:${gz}`);
+          }
+        }
+        // also mark snake start cells
+        for (let s of snake) taken.add(`${s.x}:${s.z}`);
+
+        // collect available cells
+        const avail = [];
+        for (let gx = 0; gx < GRID_SIZE; gx++) {
+          for (let gz = 0; gz < GRID_SIZE; gz++) {
+            const key = `${gx}:${gz}`;
+            if (!taken.has(key)) avail.push({ gx, gz });
+          }
+        }
+        // shuffle
+        function shuffle(a) {
+          for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+          }
+          return a;
+        }
+        shuffle(avail);
+
+        let placed = 0;
+        for (let i = 0; i < avail.length && placed < requiredItems; i++) {
+          const cell = avail[i];
+          const w = g2w(cell.gx, cell.gz);
+          const t = types[Math.floor(Math.random() * types.length)];
+          let mesh;
+          const col = levelColor(level);
+          if (t === "egg") {
+            mesh = new THREE.Mesh(
+              itemGeoEgg,
+              new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 })
+            );
+            mesh.scale.set(1.0, 1.1, 1.0);
+          } else if (t === "frog") {
+            mesh = new THREE.Mesh(
+              itemGeoFrog,
+              new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 })
+            );
+            mesh.rotation.x = Math.PI;
+          } else {
+            // rat
+            mesh = new THREE.Mesh(
+              itemGeoRat,
+              new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 })
+            );
+            mesh.scale.set(1.05, 0.9, 0.9);
+          }
+          // position and bob offset
+          mesh.position.set(w.x, 0.25, w.z);
+          itemGroup.add(mesh);
+          items.push({
+            x: cell.gx,
+            z: cell.gz,
+            mesh: mesh,
+            type: t,
+            bobOffset: Math.random() * Math.PI * 2,
+          });
+          placed++;
+        }
+        itemsLabel.textContent = `${eatenItems}/${requiredItems}`;
+      }
+
+      // color helpers
+      function levelColor(level) {
+        const hue = (level * 0.07) % 1.0;
+        const c = new THREE.Color();
+        c.setHSL(hue, 0.62, 0.47);
+        return c;
+      }
+
+      // particles
+      const particleGeo = new THREE.SphereGeometry(0.06, 8, 8);
+      function spawnParticles(worldPos, count = 18) {
+        for (let i = 0; i < count; i++) {
+          const m = new THREE.Mesh(
+            particleGeo,
+            new THREE.MeshStandardMaterial({
+              color: 0xffd166,
+              transparent: true,
+              opacity: 1,
+            })
+          );
+          m.position.set(worldPos.x, worldPos.y + 0.2, worldPos.z);
+          particleGroup.add(m);
+          const speed = 0.5 + Math.random() * 1.2;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = 0.2 + Math.random() * 1.2;
+          const vx = Math.cos(theta) * Math.sin(phi) * speed;
+          const vy = Math.cos(phi) * speed * 0.8 + 0.2;
+          const vz = Math.sin(theta) * Math.sin(phi) * speed;
+          liveParticles.push({
+            mesh: m,
+            vel: { x: vx, y: vy, z: vz },
+            life: 0.6 + Math.random() * 0.8,
+          });
+        }
+      }
+      function updateParticles(dt) {
+        for (let i = liveParticles.length - 1; i >= 0; i--) {
+          const p = liveParticles[i];
+          p.life -= dt;
+          if (p.life <= 0) {
+            particleGroup.remove(p.mesh);
+            liveParticles.splice(i, 1);
+            continue;
+          }
+          p.vel.y -= 3.5 * dt;
+          p.mesh.position.x += p.vel.x * dt;
+          p.mesh.position.y += p.vel.y * dt;
+          p.mesh.position.z += p.vel.z * dt;
+          const s = Math.max(0.04, p.life);
+          p.mesh.scale.setScalar(s);
+          p.mesh.material.opacity = Math.min(1, p.life * 1.6);
+        }
+      }
+
+      // controls
+      const keyMap = {
+        ArrowUp: { x: 0, z: -1 },
+        ArrowDown: { x: 0, z: 1 },
+        ArrowLeft: { x: -1, z: 0 },
+        ArrowRight: { x: 1, z: 0 },
+        w: { x: 0, z: -1 },
+        s: { x: 0, z: 1 },
+        a: { x: -1, z: 0 },
+        d: { x: 1, z: 0 },
+      };
+      window.addEventListener("keydown", (e) => {
+        const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+        if (keyMap[k]) {
+          attemptChangeDir(keyMap[k]);
+          e.preventDefault();
+        }
+        if (k === " ") {
+          togglePause();
+        }
+      });
+      touchControls.querySelectorAll(".dir-btn").forEach((b) => {
+        const dir = b.dataset.dir;
+        b.addEventListener("mousedown", () => attemptChangeDir(dirToVec(dir)));
+        b.addEventListener("touchstart", (ev) => {
+          ev.preventDefault();
+          attemptChangeDir(dirToVec(dir));
+        });
+      });
+      function dirToVec(d) {
+        return {
+          up: { x: 0, z: -1 },
+          down: { x: 0, z: 1 },
+          left: { x: -1, z: 0 },
+          right: { x: 1, z: 0 },
+        }[d];
+      }
+      function attemptChangeDir(newD) {
+        // If snake idle, first input sets movement and game starts
+        if (direction.x === 0 && direction.z === 0) {
+          direction = { ...newD };
+          nextDir = { ...newD };
+          running = true;
+          return;
+        }
+        // prevent reverse
+        if (newD.x === -direction.x && newD.z === -direction.z) return;
+        nextDir = { ...newD };
+      }
+      function togglePause() {
+        running = !running;
+      }
+
+      // effects & scoring
+      function applyEffectForType(type) {
+        activeEffect = null;
+        effectLabel.textContent = "None";
+        baseSpeed = Math.max(1.5, baseSpeed);
+        if (type === "egg") {
+          score += 1;
+          scoreLabel.textContent = score;
+          return;
+        }
+        if (type === "frog") {
+          score += 2;
+          scoreLabel.textContent = score;
+          activeEffect = {
+            type: "boost",
+            remaining: EFFECT_DURATION,
+            multiplier: 1.5,
+          };
+          effectLabel.textContent = `Boost (${Math.ceil(
+            activeEffect.remaining
+          )}s)`;
+        }
+        if (type === "rat") {
+          score += 3;
+          scoreLabel.textContent = score;
+          activeEffect = {
+            type: "slow",
+            remaining: EFFECT_DURATION,
+            multiplier: 0.75,
+          };
+          effectLabel.textContent = `Slow (${Math.ceil(
+            activeEffect.remaining
+          )}s)`;
+        }
+        if (activeEffect) {
+          speed = baseSpeed * activeEffect.multiplier;
+          speedLabel.textContent = Math.round(speed * 10) / 10;
+          moveInterval = 1000 / speed;
+        }
+      }
+
+      // game step & collisions (obstacleGrid used for precise checking)
+      function step() {
+        if (direction.x === 0 && direction.z === 0) return; // idle until first input
+
+        direction = { ...nextDir };
+        const head = snake[0];
+        const nx = head.x + direction.x;
+        const nz = head.z + direction.z;
+
+        // wall
+        if (nx < 0 || nx >= GRID_SIZE || nz < 0 || nz >= GRID_SIZE) {
+          onGameOver("Hit wall");
+          return;
+        }
+
+        const key = `${nx}:${nz}`;
+        const tail = snake[snake.length - 1];
+        const tailKey = `${tail.x}:${tail.z}`;
+        if (gridOccupied.has(key) && key !== tailKey) {
+          onGameOver("Hit yourself");
+          return;
+        }
+
+        // border walls: if at edge it's already a wall via coordinate check; obstacleGrid holds placed obstacles (not borders).
+        if (obstacleGrid.has(key)) {
+          onGameOver("Hit obstacle");
+          return;
+        }
+
+        // move head: create pipe mesh colored by level
+        const col = levelColor(currentLevel);
+        const m = createPipeMesh(col);
+        const w = g2w(nx, nz);
+        m.position.set(w.x, 0.18, w.z);
+        // rotate pipe slightly based on movement direction for natural look
+        if (direction.x !== 0) m.rotation.y = Math.PI / 2;
+        else m.rotation.y = 0;
+        snakeGroup.add(m);
+        snake.unshift({ x: nx, z: nz, mesh: m });
+        gridOccupied.add(`${nx}:${nz}`);
+
+        // check if eat item (items are stored in grid coords)
+        let ateIndex = -1;
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].x === nx && items[i].z === nz) {
+            ateIndex = i;
+            break;
+          }
+        }
+        if (ateIndex !== -1) {
+          const it = items[ateIndex];
+          if (it.mesh) itemGroup.remove(it.mesh);
+          items.splice(ateIndex, 1);
+          spawnParticles({ x: w.x, y: 0, z: w.z }, 20);
+          playBeep({ freq: 900, dur: 0.06, gain: 0.09 });
+          eatenItems += 1;
+          itemsLabel.textContent = `${eatenItems}/${requiredItems}`;
+          applyEffectForType(it.type);
+          // level done?
+          if (eatenItems >= requiredItems) {
+            onLevelComplete();
+            return;
+          }
+        } else {
+          // normal movement: remove tail
+          const removed = snake.pop();
+          snakeGroup.remove(removed.mesh);
+          gridOccupied.delete(`${removed.x}:${removed.z}`);
+        }
+
+        // update visuals: slight roll on pipe segments to make it lively
+        snake.forEach((seg, idx) => {
+          seg.mesh.rotation.x =
+            Math.sin((idx + performance.now() * 0.001) * 0.05) * 0.05;
+        });
+      }
+
+      function onLevelComplete() {
+        running = false;
+        playBeep({ freq: 1400, dur: 0.06, gain: 0.12 });
+        lvlCompleteText.textContent = `Level ${currentLevel} complete!`;
+        levelCompleteOverlay.style.display = "flex";
+      }
+
+      function onGameOver(msg) {
+        running = false;
+        playBeep({ freq: 160, dur: 0.3, gain: 0.12 });
+        gameOverText.textContent = `${msg} — Level ${currentLevel}`;
+        gameOverOverlay.style.display = "flex";
+      }
+
+      // start/level flow
+      function startLevel(level) {
+        currentLevel = Math.max(1, Math.min(MAX_LEVEL, level));
+        levelLabel.textContent = currentLevel;
+        // remove old world children we added previously that may persist (keep groups)
+        // rebuild environment & borders
+        buildEnvironmentForLevel(currentLevel);
+        resetSnake();
+        spawnItemsForLevel(currentLevel);
+        score = 0;
+        scoreLabel.textContent = score;
+        baseSpeed = INITIAL_SPEED + (currentLevel - 1) * 0.08;
+        activeEffect = null;
+        effectLabel.textContent = "None";
+        speed = baseSpeed;
+        moveInterval = 1000 / speed;
+        speedLabel.textContent = Math.round(speed * 10) / 10;
+        running = false; // wait for first input to begin moving
+        lastMoveTime = 0;
+        levelCompleteOverlay.style.display = "none";
+        gameOverOverlay.style.display = "none";
+        homeOverlay.style.display = "none";
+      }
+
+      // UI events
+      playBtn.addEventListener("click", () => startLevel(1));
+      nextBtn.addEventListener("click", () => {
+        levelCompleteOverlay.style.display = "none";
+        if (currentLevel < MAX_LEVEL) startLevel(currentLevel + 1);
+        else {
+          lvlCompleteText.textContent = `You finished all ${MAX_LEVEL} levels!`;
+        }
+      });
+      restartBtn.addEventListener("click", () => {
+        levelCompleteOverlay.style.display = "none";
+        startLevel(currentLevel);
+      });
+      retryBtn.addEventListener("click", () => {
+        gameOverOverlay.style.display = "none";
+        startLevel(currentLevel);
+      });
+      homeBtn.addEventListener("click", () => {
+        running = false;
+        homeOverlay.style.display = "flex";
+        levelCompleteOverlay.style.display = "none";
+        gameOverOverlay.style.display = "none";
+      });
+      fullscreenBtn.addEventListener("click", () => {
+        if (!document.fullscreenElement) app.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      });
+      howBtn.addEventListener("click", () => {
+        alert(
+          "Controls: Arrow keys or WASD. Tap the on-screen arrows for touch. Level N requires 20 + (N-1)*10 items. Frog=+2 + boost, Rat=+3 + slow, Egg=+1. Press a direction to start moving."
+        );
+      });
+
+      // animate loop: bob items, tick effects, particles, camera follow
+      let animateLast = 0;
+      function animate(ts) {
+        requestAnimationFrame(animate);
+        const now = ts / 1000;
+        const dt = animateLast ? now - animateLast : 0;
+        animateLast = now;
+        timeAccumulator += dt;
+        updateParticles(dt);
+
+        // bob items
+        for (let it of items) {
+          const bob =
+            Math.sin(timeAccumulator * ITEM_BOB_SPEED + it.bobOffset) *
+            ITEM_BOB_AMPL;
+          it.mesh.position.y = 0.25 + bob;
+          it.mesh.rotation.y += 0.01;
+        }
+
+        // activeEffect tick
+        if (activeEffect) {
+          activeEffect.remaining -= dt;
+          if (activeEffect.remaining <= 0) {
+            activeEffect = null;
+            effectLabel.textContent = "None";
+            speed = baseSpeed;
+            moveInterval = 1000 / speed;
+            speedLabel.textContent = Math.round(speed * 10) / 10;
+          } else {
+            effectLabel.textContent = `${activeEffect.type} (${Math.ceil(
+              activeEffect.remaining
+            )}s)`;
+          }
+        }
+
+        // camera follow head
+        if (snake.length) {
+          const head = snake[0].mesh;
+          const desired = new THREE.Vector3(
+            head.position.x,
+            9,
+            head.position.z + 10
+          );
+          camera.position.lerp(desired, 0.12);
+          camera.lookAt(new THREE.Vector3(head.position.x, 0, head.position.z));
+        }
+
+        renderer.render(scene, camera);
+
+        if (!running) return;
+        if (!lastMoveTime) lastMoveTime = ts;
+        const delta = ts - lastMoveTime;
+        if (delta >= moveInterval) {
+          lastMoveTime = ts;
+          step();
+        }
+      }
+      requestAnimationFrame(animate);
+
+      // initial world so home overlay isn't blank
+      buildEnvironmentForLevel(1);
+      resetSnake();
+      spawnItemsForLevel(1);
+
+      // small audio helper (used by multiple places)
+      function playBeep(opts) {
+        if (audioEnabled) {
+          ensureAudio();
+          const now = audioCtx.currentTime;
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = opts.type || "sine";
+          o.frequency.setValueAtTime(opts.freq || 440, now);
+          g.gain.setValueAtTime(opts.gain || 0.06, now);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + (opts.dur || 0.08));
+          o.connect(g);
+          g.connect(audioCtx.destination);
+          o.start(now);
+          o.stop(now + (opts.dur || 0.08) + 0.02);
+        }
+      }
+
+      // Prevent context menu & enable keyboard focus
+      renderer.domElement.addEventListener("contextmenu", (e) =>
+        e.preventDefault()
+      );
+      renderer.domElement.tabIndex = 0;
+      renderer.domElement.style.outline = "none";
+      renderer.domElement.addEventListener("click", () => {
+        renderer.domElement.focus();
+        if (audioCtx && audioCtx.state === "suspended")
+          audioCtx.resume().catch(() => {});
+      });
+    </script>
+  </body>
+</html>
